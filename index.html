@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>擴容八維度卡片網站</title>
+  <style>
+    :root { --bg:#ffffff; --text:#171717; --muted:#5c5c5c; --line:rgba(23,23,23,.08); --radius:30px; --shadow:0 10px 28px rgba(0,0,0,.06); }
+    * { box-sizing:border-box; }
+    html, body { margin:0; padding:0; background:var(--bg); font-family:-apple-system,BlinkMacSystemFont,"SF Pro TC","PingFang TC","Noto Sans TC",sans-serif; color:var(--text); }
+    body { min-height:100vh; }
+    .app { width:100%; max-width:430px; margin:0 auto; padding:18px 14px 42px; background:#fff; }
+    .stack, .group { display:flex; flex-direction:column; }
+    .stack { gap:18px; }
+    .group { gap:10px; }
+    .cover-card, .article-card { width:100%; border:0; border-radius:var(--radius); padding:22px 22px 20px; text-align:left; cursor:pointer; box-shadow:var(--shadow); border:1px solid var(--line); -webkit-tap-highlight-color:transparent; display:flex; flex-direction:column; justify-content:flex-end; }
+    .cover-card { min-height:188px; height:min(48vw,210px); max-height:210px; }
+    .article-card { min-height:170px; height:min(48vw,220px); max-height:220px; scroll-snap-align:start; }
+    .card-a { background:linear-gradient(180deg,#f8f6f1 0%,#eee6da 100%); }
+    .card-b { background:linear-gradient(180deg,#f5f0e8 0%,#e9dcc6 100%); }
+    .card-c { background:linear-gradient(180deg,#eef5f4 0%,#d7e5e2 100%); }
+    .card-d { background:linear-gradient(180deg,#f7f3ef 0%,#eadfd4 100%); }
+    .card-e { background:linear-gradient(180deg,#f2f1f6 0%,#dfdceb 100%); }
+    .card-f { background:linear-gradient(180deg,#f5f7ef 0%,#e2e7d2 100%); }
+    .cover-title, .article-title { margin:0; font-weight:800; letter-spacing:-0.035em; line-height:1.08; color:var(--text); }
+    .cover-title { font-size:clamp(28px,8vw,38px); }
+    .article-title { font-size:clamp(21px,5.4vw,26px); }
+    .cover-subtitle, .article-subtitle { margin:8px 0 0; color:var(--muted); line-height:1.34; font-weight:500; letter-spacing:-0.02em; }
+    .cover-subtitle { font-size:clamp(16px,4.6vw,22px); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+    .article-subtitle { font-size:clamp(13px,3.8vw,15px); display:-webkit-box; -webkit-line-clamp:5; -webkit-box-orient:vertical; overflow:hidden; }
+    .article-strip, .sub-strip { display:none; overflow-x:auto; gap:12px; padding:2px 2px 4px; scroll-snap-type:x proximity; scrollbar-width:none; }
+    .article-strip::-webkit-scrollbar, .sub-strip::-webkit-scrollbar { display:none; }
+    .article-strip.open, .sub-strip.open { display:grid; grid-auto-flow:column; grid-auto-columns:84%; }
+    .article-detail, .sub-detail { display:none; background:#fff; border-radius:24px; padding:18px; border:1px solid #ece7de; box-shadow:0 8px 20px rgba(0,0,0,.05); }
+    .article-detail.open, .sub-detail.open { display:block; }
+    .detail-title { margin:0 0 10px; font-size:24px; line-height:1.2; font-weight:800; letter-spacing:-0.03em; }
+    .detail-subtitle { margin:0 0 12px; font-size:14px; color:#7a7065; line-height:1.5; }
+    .detail-text { margin:0 0 14px; font-size:15px; line-height:1.8; color:#555; white-space:pre-line; max-height:62vh; overflow-y:auto; padding-right:2px; }
+    .tag-row { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 14px; }
+    .tag { padding:6px 10px; border-radius:999px; background:#f4f1ec; border:1px solid #ece4d7; font-size:12px; color:#6d6256; }
+    .actions { display:flex; flex-wrap:wrap; gap:10px; }
+    .btn { min-height:44px; padding:0 16px; border-radius:999px; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; font-size:15px; font-weight:700; border:0; cursor:pointer; }
+    .btn-primary { background:#171717; color:#fff; }
+    .btn-secondary { background:#f3f3f3; color:#171717; }
+    .hint { padding:2px 4px 0; font-size:12px; color:#8a8a8a; line-height:1.4; }
+    .status { padding:14px 16px; border-radius:20px; background:#f8f6f1; border:1px solid #ece4d7; font-size:14px; line-height:1.6; color:#5d544b; }
+  </style>
+</head>
+<body>
+  <main class="app"><section id="cardStack" class="stack"></section></main>
+  <script>
+    const palette = ['card-a','card-b','card-c','card-d','card-e','card-f'];
+    const dimensionFiles = [
+      './dimensions/01-emotion.json','./dimensions/02-cognition.json','./dimensions/03-action.json','./dimensions/04-relationship.json',
+      './dimensions/05-team.json','./dimensions/06-strategy.json','./dimensions/07-time.json','./dimensions/08-life.json'
+    ];
+    function closeAll(selector){ document.querySelectorAll(selector).forEach(el => el.classList.remove('open')); }
+    function safeText(value){ return value || ''; }
+    function createCoverCard(title, subtitle, paletteClass){ const button=document.createElement('button'); button.className=`cover-card ${paletteClass}`; button.type='button'; button.innerHTML=`<h2 class="cover-title">${title}</h2>${subtitle?`<p class="cover-subtitle">${subtitle}</p>`:''}`; return button; }
+    function createArticleCard(article, paletteClass){ const button=document.createElement('button'); button.className=`article-card ${paletteClass}`; button.type='button'; button.innerHTML=`<h3 class="article-title">${article.title || ''}</h3>${article.summary?`<p class="article-subtitle">${article.summary}</p>`:''}`; return button; }
+    function renderTags(tags){ if(!Array.isArray(tags) || tags.length===0) return ''; return `<div class="tag-row">${tags.map(tag => `<span class="tag">${tag}</span>`).join('')}</div>`; }
+    function articleDetailBody(article, profileUrl){ const finalUrl=article.url && article.url.trim() ? article.url : profileUrl; const fullText=article.content || article.summary || '尚未提供文章內容。'; return `<h3 class="detail-title">${safeText(article.title)}</h3>${article.summary?`<p class="detail-subtitle">${article.summary}</p>`:''}${renderTags(article.tags)}<div class="detail-text">${fullText}</div><div class="actions"><a class="btn btn-primary" href="${finalUrl}" target="_blank" rel="noopener noreferrer">閱讀文章</a><button class="btn btn-secondary" type="button" data-close>收合</button></div>`; }
+    async function loadSiteData(){ const book = await fetch('./book.json').then(r=>{ if(!r.ok) throw new Error('book.json failed'); return r.json(); }); const categories = await Promise.all(dimensionFiles.map(async (path)=>{ const response=await fetch(path); if(!response.ok) throw new Error(`${path} failed`); return response.json(); })); return { ...book, categories }; }
+    function renderIntro(root, data){ const introGroup=document.createElement('div'); introGroup.className='group'; const introCard=createCoverCard(data.intro.title, data.intro.subtitle, palette[0]); const subStrip=document.createElement('div'); subStrip.className='sub-strip'; const subDetail=document.createElement('div'); subDetail.className='sub-detail'; const hint=document.createElement('div'); hint.className='hint'; hint.textContent='點擴容卡片後，會展開「序文」與「八大維度」兩張卡片。'; const prefaceCard=createArticleCard({ title:data.intro.prefaceTitle, summary:data.intro.prefaceSubtitle || '' }, palette[1]); const dimensionsCard=createArticleCard({ title:data.intro.dimensionsTitle, summary:data.intro.dimensionsSubtitle || '' }, palette[2]);
+      prefaceCard.addEventListener('click',()=>{ subDetail.classList.add('open'); subDetail.innerHTML=`<h3 class="detail-title">${safeText(data.intro.prefaceTitle)}</h3>${data.intro.prefaceSubtitle?`<p class="detail-subtitle">${data.intro.prefaceSubtitle}</p>`:''}<div class="detail-text">${safeText(data.intro.prefaceText)}</div><div class="actions"><button class="btn btn-secondary" type="button" data-close>收合</button></div>`; subDetail.querySelector('[data-close]').addEventListener('click',()=>subDetail.classList.remove('open')); });
+      dimensionsCard.addEventListener('click',()=>{ subDetail.classList.add('open'); subDetail.innerHTML=`<h3 class="detail-title">${safeText(data.intro.dimensionsTitle)}</h3>${data.intro.dimensionsSubtitle?`<p class="detail-subtitle">${data.intro.dimensionsSubtitle}</p>`:''}<div class="detail-text">${safeText(data.intro.dimensionsText)}</div><div class="actions"><button class="btn btn-secondary" type="button" data-close>收合</button></div>`; subDetail.querySelector('[data-close]').addEventListener('click',()=>subDetail.classList.remove('open')); });
+      subStrip.appendChild(prefaceCard); subStrip.appendChild(dimensionsCard); introCard.addEventListener('click',()=>{ const opened=subStrip.classList.contains('open'); closeAll('.sub-strip.open'); closeAll('.sub-detail.open'); closeAll('.article-strip.open'); closeAll('.article-detail.open'); if(!opened) subStrip.classList.add('open'); }); introGroup.appendChild(introCard); introGroup.appendChild(subStrip); introGroup.appendChild(hint); introGroup.appendChild(subDetail); root.appendChild(introGroup); }
+    function renderCategories(root, data){ data.categories.forEach((category,index)=>{ const group=document.createElement('div'); group.className='group'; const color=palette[(index+1)%palette.length]; const cover=createCoverCard(category.name, category.description || '', color); const strip=document.createElement('div'); strip.className='article-strip'; const hint=document.createElement('div'); hint.className='hint'; hint.textContent='點維度展開文章，左右滑動，點文章再展開內容。'; const detail=document.createElement('div'); detail.className='article-detail'; cover.addEventListener('click',()=>{ const opened=strip.classList.contains('open'); closeAll('.article-strip.open'); closeAll('.article-detail.open'); closeAll('.sub-strip.open'); closeAll('.sub-detail.open'); if(!opened) strip.classList.add('open'); if(!opened && category.dimensionText){ detail.classList.add('open'); detail.innerHTML=`<h3 class="detail-title">${safeText(category.name)}</h3><p class="detail-subtitle">${safeText(category.description || '')}</p><div class="detail-text">${safeText(category.dimensionText)}</div><div class="actions"><button class="btn btn-secondary" type="button" data-close>收合</button></div>`; detail.querySelector('[data-close]').addEventListener('click',()=>detail.classList.remove('open')); }});
+        (category.articles || []).forEach((article, articleIndex)=>{ const card=createArticleCard(article, palette[(index+articleIndex+2)%palette.length]); card.addEventListener('click',()=>{ detail.classList.add('open'); detail.innerHTML=articleDetailBody(article, data.profileUrl); detail.querySelector('[data-close]').addEventListener('click',()=>detail.classList.remove('open')); }); strip.appendChild(card); }); group.appendChild(cover); group.appendChild(strip); group.appendChild(hint); group.appendChild(detail); root.appendChild(group); }); }
+    async function main(){ const root=document.getElementById('cardStack'); try { const data=await loadSiteData(); renderIntro(root, data); renderCategories(root, data); } catch(error){ const status=document.createElement('div'); status.className='status'; status.textContent='資料載入失敗，請確認 index.html、book.json 與 dimensions 資料夾是否位於同一層級。'; root.appendChild(status); console.error(error); } }
+    main();
+  </script>
+</body>
+</html>
